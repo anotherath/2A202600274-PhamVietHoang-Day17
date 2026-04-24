@@ -1,0 +1,29 @@
+Q: Làm thế nào để kết nối database trong Docker?
+A: Sử dụng docker service name làm hostname thay vì localhost. Ví dụ: nếu container database tên là "db", connection string sẽ là "postgresql://user:pass@db:5432/mydb".
+
+Q: Cách debug container Docker bị crash liên tục?
+A: Dùng lệnh "docker logs <container_id>" để xem log. Nếu container exit ngay, thêm "sleep infinity" vào command tạm thờ để giữ container chạy rồi exec vào debug.
+
+Q: Lệnh nào để xem tất cả container đang chạy?
+A: "docker ps" cho container đang chạy, "docker ps -a" cho tất cả container kể cả đã stop.
+
+Q: Cách giảm dung lượng image Docker?
+A: Dùng multi-stage build, chỉ copy artifact cần thiết vào stage cuối. Xóa cache package manager sau khi cài đặt.
+
+Q: Docker Compose là gì?
+A: Docker Compose là công cụ định nghĩa và chạy multi-container applications. Dùng file docker-compose.yml để cấu hình các service.
+
+Q: Sự khác biệt giữa COPY và ADD trong Dockerfile?
+A: COPY chỉ copy file/thư mục đơn giản. ADD có thể giải nén tar và tải file từ URL. Khuyến nghị dùng COPY trừ khi cần tính năng đặc biệt của ADD.
+
+Q: Cách mount volume trong Docker?
+A: Dùng flag "-v" hoặc "--mount". Ví dụ: "docker run -v /host/path:/container/path myimage". Hoặc định nghĩa volumes trong docker-compose.yml.
+
+Q: Docker network bridge là gì?
+A: Bridge là network driver mặc định. Container trên cùng bridge network có thể giao tiếp với nhau bằng container name. Mỗi container có IP riêng trong subnet của bridge.
+
+Q: Cách restart container tự động khi crash?
+A: Dùng restart policy: "docker run --restart unless-stopped myimage". Các option: no, on-failure, always, unless-stopped.
+
+Q: Dockerfile best practices?
+A: 1) Dùng specific tag thay vì latest. 2) Minimize layers bằng cách gộp RUN commands. 3) Không chạy container as root. 4) Dùng .dockerignore. 5) Multi-stage build.
