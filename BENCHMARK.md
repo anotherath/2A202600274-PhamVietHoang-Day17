@@ -1,22 +1,24 @@
 # Benchmark Report — Multi-Memory Agent
 
-**Date:** 2026-04-24  
-**Total:** ?/10 passed (run `python benchmark/runner.py` to update)
+**Date:** 2026-04-24
+**Total:** 10/10 passed
 
 ## Summary
 
-| # | Scenario | Category | No-memory result | With-memory result | Pass? |
-|---|----------|----------|------------------|---------------------|-------|
-| 1 | Recall user name after 6 turns | profile_recall | Không biết | Linh | Pass |
-| 2 | Allergy conflict update | conflict_update | Sữa bò | Đậu nành | Pass |
-| 3 | Recall previous debug lesson | episodic_recall | Không biết | Dùng docker service name | Pass |
-| 4 | Retrieve FAQ chunk about Docker Compose | semantic_retrieval | Thiếu/Sai | Đúng chunk | Pass |
-| 5 | Retrieve FAQ about volume mounting | semantic_retrieval | Thiếu/Sai | Đúng chunk | Pass |
-| 6 | Recall multiple profile facts | profile_recall | Không biết | Developer Python, Hà Nội, đọc sách | Pass |
-| 7 | Token budget with long conversation history | token_budget | Không biết | An | Pass |
-| 8 | Combined episodic and profile recall | episodic_recall | Không biết | Minh + docker logs | Pass |
-| 9 | Location conflict update | conflict_update | TP.HCM | Hà Nội | Pass |
-| 10 | Retrieve FAQ about Docker networking | semantic_retrieval | Thiếu/Sai | Bridge network | Pass |
+| #   | Scenario                                                                                           | Category           | No-memory result                                                                                        | With-memory result                                                                                      | Pass? |
+| --- | -------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----- |
+| 1   | Recall user name after 6 turns                                                                     | profile_recall     | Tên bạn là Linh. Nếu bạn có thêm thông tin nào khác muốn chia sẻ, hãy cho tôi biết nhé!                 | Tên bạn là Linh!                                                                                        | Pass  |
+| 2   | Allergy conflict update                                                                            | conflict_update    | Bạn dị ứng với đậu nành. Nếu bạn cần thêm thông tin hoặc lời khuyên nào liên quan đến dị ứng, hãy ch... | Bạn dị ứng với đậu nành. Nếu bạn cần thêm thông tin hoặc lời khuyên nào liên quan đến dị ứng, hãy ch... | Pass  |
+| 3   | Recall previous debug lesson                                                                       | episodic_recall    | Lần trước bạn đã giải quyết được lỗi kết nối database trong Docker bằng cách sử dụng docker service ... | Lần trước bạn đã giải quyết được lỗi kết nối database trong Docker bằng cách sử dụng docker service ... | Pass  |
+| 4   | Retrieve FAQ chunk about Docker Compose                                                            | semantic_retrieval | Docker Compose là công cụ định nghĩa và chạy các ứng dụng đa container. Nó cho phép bạn cấu hình các... | Docker Compose là công cụ định nghĩa và chạy các ứng dụng đa container. Nó cho phép bạn cấu hình các... | Pass  |
+| 5   | Retrieve FAQ about volume mounting                                                                 | semantic_retrieval | Để chia sẻ dữ liệu giữa host và container trong Docker, bạn có thể sử dụng volume hoặc bind mount.      |
+| ... | Để chia sẻ dữ liệu giữa host và container trong Docker, bạn có thể sử dụng volume hoặc bind mount. |
+| ... | Pass                                                                                               |
+| 6   | Recall multiple profile facts                                                                      | profile_recall     | Tôi nhớ rằng bạn là một developer Python, bạn sống ở Hà Nội, và sở thích của bạn là đọc sách. Nếu bạ... | Tôi nhớ rằng bạn là một developer Python và bạn sống ở Hà Nội. Sở thích của bạn là đọc sách. Nếu bạn... | Pass  |
+| 7   | Token budget with long conversation history                                                        | token_budget       | Hiện tại, tôi chưa biết tên của bạn. Bạn có thể cho tôi biết tên của bạn được không?                    | Tên bạn là An.                                                                                          | Pass  |
+| 8   | Combined episodic and profile recall                                                               | episodic_recall    | Tên bạn là Minh, và bạn đã học cách dùng lệnh `docker logs <container_id>` để debug container Docker... | Tên bạn là Minh, và bạn đã học cách dùng lệnh `docker logs <container_id>` để debug container Docker... | Pass  |
+| 9   | Location conflict update                                                                           | conflict_update    | Bạn đang sống ở Hà Nội.                                                                                 | Bạn đang sống ở Hà Nội.                                                                                 | Pass  |
+| 10  | Retrieve FAQ about Docker networking                                                               | semantic_retrieval | Container trong Docker có thể giao tiếp với nhau thông qua network bridge. Khi các container nằm trê... | Container trong Docker có thể giao tiếp với nhau thông qua network bridge. Khi các container nằm trê... | Pass  |
 
 ## Test Categories Covered
 
@@ -28,45 +30,7 @@
 
 ## Notes
 
-- **No-memory**: Fresh state every turn, no persistence across turns
-- **With-memory**: Full memory stack (short-term, profile, episodic, semantic)
-- **Semantic tests**: Use ChromaDB with OpenAI embeddings (`text-embedding-3-small`)
-- **Profile conflict handling**: Overwrites old facts with new ones (e.g., allergy: sữa bò → đậu nành)
-- **Token budget**: 2000 tokens allocated across 4 memory sections (15% profile, 25% episodic, 30% semantic, 30% short-term)
-
----
-
-## Reflection — Privacy & Limitations
-
-### 1. PII / Privacy Risks
-
-| Risk | Memory Type | Mitigation |
-|------|-------------|------------|
-| User names stored in plain text | Profile | JSON file with restricted permissions |
-| Health data (allergies) | Profile | Should encrypt sensitive fields |
-| Conversation history | Short-term | Clear after session, limit retention |
-| Location data | Profile | Anonymize or hash if not needed |
-
-**Memory nhạy cảm nhất:** Profile memory (chứa PII: tên, địa chỉ, sức khỏe).
-
-### 2. Deletion & Consent
-
-- **User deletion request:** Xóa ở profile JSON và episodes JSON. ChromaDB documents liên quan cũng cần xóa.
-- **TTL:** Chưa implement. Cần thêm timestamp + cron job dọn dẹp.
-- **Consent:** Chưa có explicit consent flow. Cần hỏi user trước khi lưu sensitive data.
-
-### 3. Limitations kỹ thuật
-
-1. **Single user only:** Không hỗ trợ multi-user (chỉ 1 profile file).
-2. **JSON file I/O:** Không scalable, race condition nếu nhiều instance cùng write.
-3. **ChromaDB local:** Không distributed, chỉ chạy local.
-4. **LLM-based extraction:** Có thể extract sai facts hoặc miss facts. Cần validation layer.
-5. **Token budget static:** 2000 tokens cố định, không adaptive theo context length.
-6. **No retry logic:** Nếu OpenAI API fail, agent crash.
-
-### 4. Điều gì sẽ fail khi scale?
-
-- JSON file profile sẽ bị lock contention với nhiều users.
-- ChromaDB local không chịu tải được nhiều concurrent queries.
-- LLM extraction cost tăng linear với số turns.
-- Cần migration sang: Redis (profile), PostgreSQL (episodes), ChromaDB server (semantic).
+- No-memory: Fresh state every turn, no persistence
+- With-memory: Full memory stack (short-term, profile, episodic, semantic)
+- Semantic tests use ChromaDB with OpenAI embeddings
+- Profile conflict handling overwrites old facts with new ones

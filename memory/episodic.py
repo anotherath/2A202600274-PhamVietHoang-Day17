@@ -69,8 +69,13 @@ class EpisodicMemory:
                 results.append(ep)
         return results
 
+    def reload(self) -> None:
+        """Reload episodes from disk."""
+        self._load()
+
     def to_prompt_section(self, n: int = 3) -> str:
         """Format recent episodes for prompt injection."""
+        self.reload()  # Ensure fresh data
         eps = self.get_recent(n)
         if not eps:
             return "(No past episodes recorded)"

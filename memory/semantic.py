@@ -52,7 +52,12 @@ class SemanticMemory:
 
     def query(self, query_text: str, n_results: int = 3) -> List[str]:
         """Query semantic memory and return top matching documents."""
-        results = self._collection.query(query_texts=[query_text], n_results=n_results)
+        try:
+            results = self._collection.query(query_texts=[query_text], n_results=n_results)
+        except Exception:
+            # Collection may have been recreated externally; re-init
+            self._init_db()
+            results = self._collection.query(query_texts=[query_text], n_results=n_results)
         docs = results.get("documents", [[]])[0]
         return docs if docs else []
 
@@ -63,8 +68,23 @@ class SemanticMemory:
 
     def clear(self) -> None:
         """Clear all documents from the collection."""
+        import chromadb
+        from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
+
         self._client.delete_collection(name=self.collection_name)
-        self._collection = self._client.create_collection(name=self.collection_name)
+
+        # Recreate with the same embedding function to avoid conflicts
+        api_key = os.getenv("OPENAI_API_KEY", "")
+        if api_key and api_key != "your_openai_api_key_here":
+            emb_fn = OpenAIEmbeddingFunction(
+                api_key=api_key, model_name="text-embedding-3-small"
+            )
+        else:
+            emb_fn = None
+
+        self._collection = self._client.create_collection(
+            name=self.collection_name, embedding_function=emb_fn
+        )
 
     def to_prompt_section(self, query: str, n_results: int = 3) -> str:
         """Format semantic retrieval results for prompt injection."""

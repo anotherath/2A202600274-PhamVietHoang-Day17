@@ -22,19 +22,36 @@ Instructions:
 - Be concise and helpful.
 """
 
-EXTRACTION_PROMPT = """Extract any personal facts from the user's message.
+EXTRACTION_PROMPT = """You are a fact extraction system. Extract personal facts from the user's message.
+
+Rules:
+- Extract ONLY clear personal facts (name, job, location, hobby, allergy, preference)
+- Return a JSON object with key-value pairs
+- Use these exact keys when possible: name, job, location, hobby, allergy, preference
+- If user corrects a fact, return the corrected version
+- If no facts found, return {{}}
 
 User message: {user_input}
 
 Current profile: {current_profile}
 
-Return ONLY a JSON object with key-value pairs of facts. If no new facts, return {{}}.
 Examples:
-- "Tôi tên Linh" -> {{"name": "Linh"}}
-- "Tôi dị ứng sữa bò" -> {{"allergy": "sữa bò"}}
-- "À nhầm, tôi dị ứng đậu nành" -> {{"allergy": "đậu nành"}}
+Input: "Tôi tên là Linh"
+Output: {{"name": "Linh"}}
 
-JSON output:"""
+Input: "Tôi dị ứng sữa bò"
+Output: {{"allergy": "sữa bò"}}
+
+Input: "À nhầm, tôi dị ứng đậu nành chứ không phải sữa bò"
+Output: {{"allergy": "đậu nành"}}
+
+Input: "Tôi là developer Python"
+Output: {{"job": "developer Python"}}
+
+Input: "Hôm nay trờ đẹp"
+Output: {{}}
+
+Output ONLY JSON:"""
 
 EPISODE_DETECTION_PROMPT = """Determine if the user's message indicates a completed task or lesson learned that should be saved as an episode.
 

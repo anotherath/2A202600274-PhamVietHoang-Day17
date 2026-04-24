@@ -69,11 +69,6 @@ def retrieve_memory_node(state: MemoryState) -> Dict[str, Any]:
         "user_profile": profile_mem.get_all(),
         "episodes": episodic_mem.get_recent(3),
         "semantic_hits": semantic_mem.query(user_input, n_results=3),
-        # These are used by call_llm_node
-        "_profile_text": profile_text,
-        "_episodic_text": episodic_text,
-        "_semantic_text": semantic_text,
-        "_short_term_text": short_term_text,
     }
 
 
@@ -81,11 +76,11 @@ def call_llm_node(state: MemoryState) -> Dict[str, Any]:
     """Call LLM with memory-injected prompt."""
     user_input = state["user_input"]
 
-    # Get formatted memory sections from retrieve step
-    profile_text = state.get("_profile_text", "(No profile)")
-    episodic_text = state.get("_episodic_text", "(No episodes)")
-    semantic_text = state.get("_semantic_text", "(No semantic hits)")
-    short_term_text = state.get("_short_term_text", "(No recent conversation)")
+    # Get formatted memory sections directly from backends
+    profile_text = profile_mem.to_prompt_section()
+    episodic_text = episodic_mem.to_prompt_section(n=3)
+    semantic_text = semantic_mem.to_prompt_section(query=user_input, n_results=3)
+    short_term_text = short_term.to_prompt_section(max_messages=10)
 
     system_msg = build_system_prompt(
         profile=profile_text,
@@ -115,52 +110,83 @@ def call_llm_node(state: MemoryState) -> Dict[str, Any]:
     }
 
 
+import re
+
+
+# Keyword-based fact extraction as fallback
+_FACT_PATTERNS = [
+    (r"t[ôo]i t[êe]n l[àa]\s+(.+)", "name"),
+    (r"t[ôo]i d[ịi] [ừu]ng\s+(.+)", "allergy"),
+    (r"t[ôo]i l[àa]\s+(.+?)(?:developer|engineer|dev)", "job"),
+    (r"t[ôo]i s[ốo]ng [ởo]\s+(.+)", "location"),
+    (r"t[ôo]i th[íi]ch\s+(.+)", "hobby"),
+    (r"s[ởo] th[íi]ch c[ừu]a t[ôo]i l[àa]\s+(.+)", "hobby"),
+]
+
+
+def _extract_facts_keywords(user_input: str) -> Dict[str, Any]:
+    """Extract facts using regex patterns as fallback."""
+    facts = {}
+    text = user_input.lower()
+    for pattern, key in _FACT_PATTERNS:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            value = match.group(1).strip().rstrip(".!?")
+            facts[key] = value
+    return facts
+
+
 def save_memory_node(state: MemoryState) -> Dict[str, Any]:
     """Extract facts, update profile, and optionally save episode."""
     user_input = state["user_input"]
     response = state["response"]
 
-    # 1. Extract facts from user input
+    # 1. Extract facts from user input (LLM + keyword fallback)
+    facts = {}
+
+    # Try LLM extraction first
     extraction_prompt = EXTRACTION_PROMPT.format(
         user_input=user_input,
         current_profile=json.dumps(profile_mem.get_all(), ensure_ascii=False),
     )
-    extraction_result = _get_llm().invoke(
-        [
-            {"role": "system", "content": "You extract facts as JSON only."},
-            {"role": "user", "content": extraction_prompt},
-        ]
-    )
-
-    facts = {}
     try:
+        extraction_result = _get_llm().invoke(
+            [
+                {"role": "system", "content": "You extract facts as JSON only."},
+                {"role": "user", "content": extraction_prompt},
+            ]
+        )
         content = extraction_result.content.strip()
-        # Remove markdown code fences if present
         if content.startswith("```"):
             content = content.split("\n", 1)[1].rsplit("\n```", 1)[0]
-        facts = json.loads(content)
-    except (json.JSONDecodeError, IndexError):
-        facts = {}
+        llm_facts = json.loads(content)
+        if isinstance(llm_facts, dict):
+            facts.update(llm_facts)
+    except Exception:
+        pass  # LLM failed, use keyword fallback
+
+    # Keyword fallback
+    keyword_facts = _extract_facts_keywords(user_input)
+    facts.update(keyword_facts)  # keyword overrides LLM if both match
 
     # Update profile with extracted facts (overwrites old facts = conflict handling)
     if facts:
         profile_mem.update(facts)
 
     # 2. Detect if we should save an episode
+    should_save = False
     recent_conv = short_term.to_prompt_section(max_messages=6)
     episode_prompt = EPISODE_DETECTION_PROMPT.format(
         user_input=user_input,
         recent_conversation=recent_conv,
     )
-    episode_result = _get_llm().invoke(
-        [
-            {"role": "system", "content": "You detect episodes as JSON only."},
-            {"role": "user", "content": episode_prompt},
-        ]
-    )
-
-    should_save = False
     try:
+        episode_result = _get_llm().invoke(
+            [
+                {"role": "system", "content": "You detect episodes as JSON only."},
+                {"role": "user", "content": episode_prompt},
+            ]
+        )
         content = episode_result.content.strip()
         if content.startswith("```"):
             content = content.split("\n", 1)[1].rsplit("\n```", 1)[0]
@@ -172,7 +198,7 @@ def save_memory_node(state: MemoryState) -> Dict[str, Any]:
                 outcome=episode_data.get("outcome", response),
                 lesson=episode_data.get("lesson", ""),
             )
-    except (json.JSONDecodeError, IndexError):
+    except Exception:
         should_save = False
 
     return {

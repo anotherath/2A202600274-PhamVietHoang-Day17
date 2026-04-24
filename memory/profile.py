@@ -53,8 +53,13 @@ class ProfileMemory:
             return True
         return False
 
+    def reload(self) -> None:
+        """Reload profile from disk."""
+        self._load()
+
     def to_prompt_section(self) -> str:
         """Format profile for prompt injection."""
+        self.reload()  # Ensure fresh data
         if not self.profile:
             return "(No user profile known)"
         lines = ["User Profile:"]
